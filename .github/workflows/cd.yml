@@ -16,6 +16,13 @@ permissions:
   id-token: write
   contents: read
 
+# Azure target comes from repository variables; login uses OIDC (no secrets):
+#   AZURE_CLIENT_ID, AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID,
+#   AZURE_RESOURCE_GROUP, AZURE_WEBAPP_NAME
+env:
+  APP_NAME: ${{ vars.AZURE_WEBAPP_NAME }}
+  RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -41,7 +48,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: staging
-      url: https://azure-sub-migrator-staging.azurewebsites.net
+      url: https://${{ vars.AZURE_WEBAPP_NAME }}-staging.azurewebsites.net
 
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -62,12 +69,14 @@ jobs:
       - name: Login to Azure
         uses: azure/login@7184910d9eb2b1c5e48f7073824a90609bb9b6d6 # v2.3.1
         with:
-          creds: ${{ secrets.AZURE_CREDENTIALS }}
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
 
       - name: Deploy to staging slot
         uses: azure/webapps-deploy@02a81bead70021f5284939794bcec79c271ab383 # v3.0.8
         with:
-          app-name: azure-sub-migrator
+          app-name: ${{ env.APP_NAME }}
           slot-name: staging
           package: deploy.zip
 
@@ -75,7 +84,7 @@ jobs:
         run: |
           sleep 30
           STATUS=$(curl -s -o /dev/null -w "%{http_code}" \
-            https://azure-sub-migrator-staging.azurewebsites.net/)
+            "https://${APP_NAME}-staging.azurewebsites.net/")
           echo "Staging health check: $STATUS"
           if [ "$STATUS" -ge 500 ]; then
             echo "::error::Staging health check failed with status $STATUS"
@@ -89,19 +98,21 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: production
-      url: https://azure-sub-migrator.azurewebsites.net
+      url: https://${{ vars.AZURE_WEBAPP_NAME }}.azurewebsites.net
 
     steps:
       - name: Login to Azure
         uses: azure/login@7184910d9eb2b1c5e48f7073824a90609bb9b6d6 # v2.3.1
         with:
-          creds: ${{ secrets.AZURE_CREDENTIALS }}
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
 
       - name: Swap staging slot into production
         run: |
           az webapp deployment slot swap \
-            --resource-group rg-tenova \
-            --name azure-sub-migrator \
+            --resource-group "$RESOURCE_GROUP" \
+            --name "$APP_NAME" \
             --slot staging \
             --target-slot production
 
@@ -109,13 +120,13 @@ jobs:
         run: |
           sleep 30
           STATUS=$(curl -s -o /dev/null -w "%{http_code}" \
-            https://azure-sub-migrator.azurewebsites.net/)
+            "https://${APP_NAME}.azurewebsites.net/")
           echo "Production health check: $STATUS"
           if [ "$STATUS" -ge 500 ]; then
             echo "::error::Production health check failed – rolling back"
             az webapp deployment slot swap \
-              --resource-group rg-tenova \
-              --name azure-sub-migrator \
+              --resource-group "$RESOURCE_GROUP" \
+              --name "$APP_NAME" \
               --slot staging \
               --target-slot production
             exit 1
