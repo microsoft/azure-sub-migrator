@@ -2,7 +2,7 @@
 
 **Azure Sub Migrator – Azure Tenant-to-Tenant Subscription Migration Tool**
 
-[![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-blue.svg)](https://www.python.org/downloads/)
+[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)](https://www.python.org/downloads/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Tests](https://img.shields.io/badge/tests-47%20passed-brightgreen.svg)](#running-tests)
 
@@ -49,7 +49,7 @@ azure_sub_migrator/
 
 ### Prerequisites
 
-- Python 3.9+
+- Python 3.11+
 - Azure CLI (`az`) — logged in to the **source** tenant
 - *(optional)* `aztfexport` for Terraform exports
 - *(optional)* `azcopy` for data migration
